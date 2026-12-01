@@ -56,26 +56,31 @@ against your Pulse quota or trial.
 
 Estimates a causal effect from a dataset and answers a business question.
 
-| Argument | Description |
-|---|---|
-| `question` | Required. The business question, e.g. "Does ad spend drive sales?". |
-| `csv` or `data` | Dataset as CSV text or a list of row objects (exactly one). |
-| `cause`, `effect` | Optional. Treatment and outcome columns; inferred from the question if omitted. |
-| `confounders` | Optional. Columns to adjust for, in addition to those discovered. |
-| `outcomes` | Optional. Several outcome columns, for by-channel effects. |
-| `time_col` | Optional. Time column, used for the test-design cadence. |
-| `include_guardian_verdict` | Also return a `pass` / `caution` / `hold` verdict, computed locally (uses no Guardian quota). |
-| `include_charts` | Attach chart images (default true). |
-| `include_test_design` | Force the spend-cut test design on or off; by default it appears only when the question asks about sample size, power or test duration. |
-| `estimator` | Optional. One of `ols_adjusted`, `aipw`, `ipw`, `psm`, `dml_forest`, or `rule` (the deterministic default). Omit to follow `config.estimator`. |
-| `config` | Optional object choosing `rule` or `llm` per step: `cleaning`, `discovery`, `estimator`, `summary`. See [Engine config](#engine-config). |
+Provide exactly one of `csv` or `data`.
+
+| Argument | Type | Required/default | Description |
+|---|---|---|---|
+| `question` | string (non-empty) | required | The business question in plain English. Also used to infer cause and effect when omitted, and to decide on optional sections (test design, subgroups, robustness checks). |
+| `csv` | string | null | Dataset as CSV text with a header row. |
+| `data` | array of objects | null | Dataset as row objects (alternative to `csv`). |
+| `cause` | string | null | Treatment column. Inferred from the question if omitted. Must exist. |
+| `effect` | string | null | Outcome column. If omitted, the first of `outcomes` is used, otherwise inferred from the question. Must exist. |
+| `confounders` | array of string | null | Columns always adjusted for, in addition to those discovered automatically. On Pulse this is `confounders`, not Guardian's `known_confounders`. |
+| `outcomes` | array of string | null | Several outcome columns scored with the same causal graph and adjustment set. Results returned per outcome in `channels`. |
+| `time_col` | string | null | Date or period column, used for row order and test-design cadence. Must exist. |
+| `include_guardian_verdict` | bool | false | Also return `guardian_verdict` `{verdict: pass\|caution\|hold, reason}`. Computed locally with Guardian's rule; uses no Guardian quota. `verdict` is null if the estimate is unavailable. |
+| `include_charts` | bool | true | Attach PNG charts (DAG, effect, trend) as image blocks. `false` omits them and keeps the report from referring to charts. |
+| `include_test_design` | bool or null | null | `true`/`false` forces the spend-cut test design section on or off. `null` includes it only when the question asks about sample size, power or test duration. |
+| `estimator` | `rule` \| `llm` \| `ols_adjusted` \| `aipw` \| `ipw` \| `psm` \| `dml_forest` \| null | null | `null` follows `config.estimator` (default `rule`). `llm` lets the model pick from the supported set (falls back to the rule choice without an LLM). A named estimator forces that method, falling back if the data can't support it. Unknown values are rejected. |
+| `config` | object `{cleaning, discovery, estimator, summary}`, each `rule`\|`llm` | defaults `llm` / `llm` / `rule` / `llm` | Same mechanism as Guardian's, but Pulse's `summary` defaults to `llm`. Unknown keys or values are rejected. All `rule` makes no LLM calls. See [Engine config](#engine-config). |
 
 The result's first content block is the report text, followed by chart images. The
 structured result has the effect size with its confidence interval, per-channel effects,
 confidence, caveats, and the optional verdict and test design. It also reports the
 `estimator_used`, the resolved `config`, and `engine_steps`. An invalid `config` (unknown
-key or a value other than `rule` or `llm`) comes back as a tool error, and misspelled
-argument names are rejected rather than ignored.
+key or a value other than `rule` or `llm`) comes back as a tool error, and unknown
+argument names are ignored, so check spelling. Guardian's `known_confounders` is not a
+Pulse argument and would be silently ignored; use `confounders`.
 
 ### Engine config
 
